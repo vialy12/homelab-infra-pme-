@@ -1,0 +1,348 @@
+
+ LAB : 2 SWITCHS + 1 ROUTEUR - 3 VLAN - TRUNK 802.1Q
+       ROUTER-ON-A-STICK - DHCP SUR LE ROUTEUR - PORT SECURITY
+ Matériel (Packet Tracer) : 1 routeur 2911, 2 switchs 2960, 6 PC
+              -
+  1. CONFIGURATION DU ROUTEUR R1
+
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+enable secret cisco123
+service password-encryption
+banner motd #Acces reserve au personnel autorise#
+
+line console 0
+ password cisco
+ login
+ logging synchronous
+exit
+line vty 0 4
+ password cisco
+ login
+ transport input telnet ssh
+exit
+
+ Interface physique : pas d'adresse IP, juste activée 
+interface GigabitEthernet0/0
+ no ip address
+ no shutdown
+exit
+
+ Sous-interfaces (router-on-a-stick) 
+interface GigabitEthernet0/0.10
+ description Passerelle VLAN 10 - ADMIN
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+exit
+
+interface GigabitEthernet0/0.20
+ description Passerelle VLAN 20 - ETUDIANTS
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+exit
+
+interface GigabitEthernet0/0.30
+ description Passerelle VLAN 30 - PROFS
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+exit
+
+interface GigabitEthernet0/0.99
+ description Passerelle VLAN 99 - GESTION (VLAN natif)
+ encapsulation dot1Q 99 native
+ ip address 192.168.99.1 255.255.255.0
+exit
+
+ DHCP : adresses exclues (réservées passerelle / équipements) 
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+ip dhcp excluded-address 192.168.30.1 192.168.30.10
+
+ DHCP : pools 
+ip dhcp pool VLAN10_ADMIN
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+exit
+
+ip dhcp pool VLAN20_ETUDIANTS
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8
+exit
+
+ip dhcp pool VLAN30_PROFS
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8
+exit
+
+end
+ . CONFIGURATION DU SWITCH SW1
+
+enable
+configure terminal
+hostname SW1
+no ip domain-lookup
+enable secret cisco123
+service password-encryption
+banner motd #Acces reserve au personnel autorise#
+
+line console 0
+ password cisco
+ login
+ logging synchronous
+exit
+line vty 0 15
+ password cisco
+ login
+exit
+
+ Création des VLAN vlan 10
+ name ADMIN
+vlan 20
+ name ETUDIANTS
+vlan 30
+ name PROFS
+vlan 99
+ name GESTION
+vlan 999
+ name PARKING
+exit
+ Trunk vers le routeur R1 
+ (Sur un 2960, l'encapsulation est forcément 802.1Q :
+  la commande "switchport trunk encapsulation dot1q" n'existe pas.
+  Sur un 3560, l'ajouter AVANT "switchport mode trunk".)
+interface FastEthernet0/1
+ description TRUNK vers R1 Gi0/0
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,99
+ switchport nonegotiate
+ no shutdown
+exit
+
+ Trunk vers SW2 
+interface GigabitEthernet0/1
+ description TRUNK vers SW2 Gi0/1
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,99
+ switchport nonegotiate
+ no shutdown
+exit
+
+ Ports d'accès VLAN 10 + port security 
+interface range FastEthernet0/2 - 8
+ description Acces VLAN 10 - ADMIN
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ no shutdown
+exit
+
+ Ports d'accès VLAN 20 + port security 
+interface range FastEthernet0/9 - 16
+ description Acces VLAN 20 - ETUDIANTS
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ no shutdown
+exit
+
+ Ports d'accès VLAN 30 + port security 
+interface range FastEthernet0/17 - 24
+ description Acces VLAN 30 - PROFS
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ no shutdown
+exit
+
+ Port inutilisé : parking + éteint 
+interface GigabitEthernet0/2
+ description Port inutilise
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+exit
+
+ Interface de gestion 
+interface Vlan99
+ ip address 192.168.99.2 255.255.255.0
+ no shutdown
+exit
+ip default-gateway 192.168.99.1
+
+end
+write memory
+
+ . CONFIGURATION DU SWITCH SW2
+
+enable
+configure terminal
+hostname SW2
+no ip domain-lookup
+enable secret cisco123
+service password-encryption
+banner motd #Acces reserve au personnel autorise#
+
+line console 0
+ password cisco
+ login
+ logging synchronous
+exit
+line vty 0 15
+ password cisco
+ login
+exit
+
+ Création des VLAN (identiques à SW1) 
+vlan 10
+ name ADMIN
+vlan 20
+ name ETUDIANTS
+vlan 30
+ name PROFS
+vlan 99
+ name GESTION
+vlan 999
+ name PARKING
+exit
+
+ Trunk vers SW1 
+interface GigabitEthernet0/1
+ description TRUNK vers SW1 Gi0/1
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,99
+ switchport nonegotiate
+ no shutdown
+exit
+
+Ports d'accès VLAN 10 + port security 
+interface range FastEthernet0/2 - 8
+ description Acces VLAN 10 - ADMIN
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ no shutdown
+exit
+
+ Ports d'accès VLAN 20 + port security 
+interface range FastEthernet0/9 - 16
+ description Acces VLAN 20 - ETUDIANTS
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ no shutdown
+exit
+
+ Ports d'accès VLAN 30 + port security
+interface range FastEthernet0/17 - 24
+ description Acces VLAN 30 - PROFS
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ no shutdown
+exit
+
+ Ports inutilisés : parking + éteints 
+interface range FastEthernet0/1 , GigabitEthernet0/2
+ description Port inutilise
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+exit
+
+ Interface de gestion 
+interface Vlan99
+ ip address 192.168.99.3 255.255.255.0
+ no shutdown
+exit
+ip default-gateway 192.168.99.1
+
+end
+
+
+ . CONFIGURATION DES PC
+ Sur chaque PC : Desktop > IP Configuration > cocher "DHCP".
+ Résultat attendu :
+   PC1 / PC4 (VLAN 10) -> 192.168.10.11+ , passerelle 192.168.10.1
+   PC2 / PC5 (VLAN 20) -> 192.168.20.11+ , passerelle 192.168.20.1
+   PC3 / PC6 (VLAN 30) -> 192.168.30.11+ , passerelle 192.168.30.1
+
+ Si un PC reçoit 169.254.x.x : attendre quelques secondes puis
+ recliquer sur DHCP (le temps que le STP passe en forwarding).
+
+ . VÉRIFICATIONS
+
+  Sur R1 
+ show ip interface brief          - Gi0/0 et sous-interfaces "up/up"
+ show ip route                    - 4 réseaux "C" (connectés)
+ show ip dhcp binding             - baux attribués aux PC
+ show ip dhcp pool                - état des pools
+
+ Sur SW1 / SW2 
+ show vlan brief                  - ports bien affectés aux VLAN
+ show interfaces trunk            - trunks actifs, natif 99, VLAN autorisés
+ show port-security               - ports sécurisés, compteur de violations
+ show port-security interface fa0/2
+ show port-security address       - MAC apprises en sticky
+ show mac address-table
+
+ Tests de connectivité (depuis un PC, Command Prompt) 
+ ipconfig                         - adresse obtenue par DHCP
+ ping 192.168.10.1                - passerelle
+ PC1 (VLAN10, SW1) -ping PC4 (VLAN10, SW2)  : même VLAN, via trunk
+ PC1 (VLAN10, SW1) - ping PC5 (VLAN20, SW2)  : inter-VLAN via R1
+ PC1 (VLAN10, SW1) - ping PC6 (VLAN30, SW2)  : inter-VLAN via R1
+ PC2 (VLAN20, SW1) - ping PC3 (VLAN30, SW1)  : inter-VLAN via R1
+ tracert vers un PC d'un autre VLAN - 1er saut = passerelle (R1)
+
+ Remarque : le premier ping peut perdre 1 ou 2 paquets (requêtes ARP),
+ c'est normal. Tous les PC doivent ensuite se joindre.
+
+ . TEST DU PORT SECURITY (optionnel)
+
+
+ 1. Brancher un 3e appareil (ou un hub avec 3 PC) sur un port access.
+ 2. Au-delà de 2 adresses MAC - violation.
+    Mode "restrict" : trames rejetées + compteur incrémenté,
+    le port reste actif.
+ 3. Pour un mode plus strict, remplacer par :
+      switchport port-security violation shutdown
+    Le port passe alors en "err-disabled". Pour le réactiver :
+      interface fa0/X
+       shutdown
+       no shutdown
+
+
+
+
