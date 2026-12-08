@@ -1,0 +1,190 @@
+R1 : running-config
+
+
+hostname R1
+
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+ip dhcp excluded-address 192.168.30.1 192.168.30.10
+
+ip dhcp pool VLAN10
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+
+ip dhcp pool VLAN20
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8
+
+ip dhcp pool VLAN30
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8
+
+spanning-tree mode pvst
+
+interface GigabitEthernet0/0
+ no ip address
+ duplex auto
+ speed auto
+
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+
+interface GigabitEthernet0/0.30
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+
+interface GigabitEthernet0/1
+ no ip address
+ duplex auto
+ speed auto
+ shutdown
+
+ip classless
+
+line con 0
+line aux 0
+line vty 0 4
+ login
+
+end
+
+
+ SW1 : running-config 
+version 15.0
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+
+hostname SW1
+
+spanning-tree mode pvst
+spanning-tree extend system-id
+
+vlan 10
+ name vialy
+
+vlan 20
+ name via
+
+vlan 30
+ name vi
+
+ Trunk vers R1
+interface FastEthernet0/1
+ switchport trunk allowed vlan 10,20,30
+ switchport mode trunk
+
+ Trunk vers SW2
+interface FastEthernet0/2
+ switchport trunk allowed vlan 10,20,30
+ switchport mode trunk
+
+ Ports F0/3 a F0/10 : non configures
+
+interface FastEthernet0/11
+ switchport access vlan 10
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+  La ligne suivante apparait apres le premier trafic du PC :
+  switchport port-security mac-address sticky <MAC-du-PC>
+ spanning-tree portfast
+
+interface FastEthernet0/12
+ switchport access vlan 20
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+ spanning-tree portfast
+
+interface FastEthernet0/13
+ switchport access vlan 30
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+ spanning-tree portfast
+Ports F0/14 a F0/24 et Gi0/1-2 : non configures 
+
+interface Vlan1
+ no ip address
+ shutdown
+
+line con 0
+line vty 0 4
+ login
+line vty 5 15
+ login
+
+end
+ SW2 : running-config 
+
+version 15.0
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+
+hostname SW2
+
+spanning-tree mode pvst
+spanning-tree extend system-id
+
+vlan 10
+ name VENTES
+
+vlan 20
+ name RH
+vlan 30
+ name IT
+ Ports F0/1 : non configure
+
+ Trunk vers SW1
+interface FastEthernet0/2
+ switchport trunk allowed vlan 10,20,30
+ switchport mode trunk
+
+ Ports F0/3 a F0/10 : non configures 
+
+interface FastEthernet0/11
+ switchport access vlan 10
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+  La ligne suivante apparait apres le premier trafic du PC :
+  switchport port-security mac-address sticky <MAC-du-PC>
+ spanning-tree portfast
+
+interface FastEthernet0/12
+ switchport access vlan 20
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+ spanning-tree portfast
+
+interface FastEthernet0/13
+ switchport access vlan 30
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+ spanning-tree portfast
+
+ Ports F0/14 a F0/24 et Gi0/1-2 : non configures 
+
+interface Vlan1
+ no ip address
+ shutdown
+
+line con 0
+line vty 0 4
+ login
+line vty 5 15
+ login
+
+end
